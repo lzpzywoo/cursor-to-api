@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cursor-to-api</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2f3d;
+      --text: #e8eaef;
+      --muted: #8b92a5;
+      --accent: #6c8cff;
+      --accent-dim: #4a5f99;
+      --ok: #3dd68c;
+      --err: #f87171;
+      --warn: #fbbf24;
+      --radius: 10px;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Code", "Consolas", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+    header { margin-bottom: 1.75rem; }
+    h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.35rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .card h2 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.85rem;
+    }
+    .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
+    .field { flex: 1; min-width: 140px; }
+    .field.wide { flex: 2; min-width: 220px; }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.55rem 0.7rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+    }
+    .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 0.55rem 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dim); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--muted); }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      margin-bottom: 0.75rem;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
+    .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.4; } }
+    #output {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+      min-height: 180px;
+      max-height: 420px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #output.empty { color: var(--muted); }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.6rem;
+      line-height: 1.6;
+    }
+    .hint code {
+      background: var(--bg);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.76rem;
+    }
+    .models {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+    .chip {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    .chip.active { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>cursor-to-api</h1>
+      <p class="sub">Local OpenAI-compatible API via Cursor CLI</p>
+    </header>
+
+    <div class="card">
+      <h2>连接</h2>
+      <div class="row">
+        <div class="field wide">
+          <label>API Base URL</label>
+          <input id="baseUrl" type="text" value="/api/proxy" />
+        </div>
+        <div class="field">
+          <label>API Key</label>
+          <input id="apiKey" type="text" value="unused" />
+        </div>
+        <div class="field">
+          <label>模式</label>
+          <select id="mode">
+            <option value="ask">ask（只读）</option>
+            <option value="plan">plan（规划）</option>
+            <option value="agent">agent（可改文件）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>模型</label>
+          <input id="model" type="text" value="auto" placeholder="auto" />
+        </div>
+      </div>
+      <div class="btns">
+        <button class="btn-ghost" id="btnHealth">检测 Health</button>
+        <button class="btn-ghost" id="btnModels">拉取 Models</button>
+      </div>
+      <div class="status-bar" style="margin-top:0.85rem">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">未检测</span>
+      </div>
+      <div class="models" id="modelChips"></div>
+      <p class="hint" id="agentHint">正在检测本机 agent…</p>
+      <p class="hint" style="color:var(--err)">
+        Do <strong>not</strong> use bare <code>npx cursor-api-proxy</code> — it skips .env.<br />
+        Use <code>cursor-to-api start</code> or <code>scripts/start.cmd</code>
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>对话</h2>
+      <label>消息</label>
+      <textarea id="prompt">用一句话介绍你自己。</textarea>
+      <div class="btns">
+        <button class="btn-primary" id="btnSend">发送（非流式）</button>
+        <button class="btn-ghost" id="btnStream">发送（流式）</button>
+        <button class="btn-ghost" id="btnClear">清空输出</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>输出</h2>
+      <div id="output" class="empty">等待请求…</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const output = $("output");
+    const statusDot = $("statusDot");
+    const statusText = $("statusText");
+
+    function setStatus(state, text) {
+      statusDot.className = "dot " + (state || "");
+      statusText.textContent = text;
+    }
+
+    function log(text, append = false) {
+      output.classList.remove("empty");
+      output.textContent = append ? output.textContent + text : text;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      const key = $("apiKey").value.trim();
+      if (key) h["Authorization"] = "Bearer " + key;
+      const mode = $("mode").value;
+      if (mode) h["X-Cursor-Mode"] = mode;
+      return h;
+    }
+
+    function base() {
+      return $("baseUrl").value.trim().replace(/\/$/, "");
+    }
+
+    async function request(path, options = {}) {
+      const url = base() + path;
+      const res = await fetch(url, options);
+      const text = await res.text();
+      let body;
+      try { body = JSON.parse(text); } catch { body = text; }
+      if (!res.ok) {
+        const msg = typeof body === "object" ? JSON.stringify(body, null, 2) : body;
+        throw new Error(`HTTP ${res.status}\n${msg}`);
+      }
+      return body;
+    }
+
+    function formatError(err) {
+      const msg = String(err.message || err);
+      if (msg.includes("Workspace Trust Required") || msg.includes("--trust")) {
+        return msg + "\n\n--- 修复 ---\n" +
+          "Stop the old proxy and run: cursor-to-api start\n" +
+          "(auto sets chat-only + force + API Key)";
+      }
+      if (msg.includes("Authentication required") || msg.includes("agent login")) {
+        return msg + "\n\n--- 修复 ---\n" +
+          "Set CURSOR_API_KEY in .env (cwd or ~/.cursor-to-api/.env), then:\n" +
+          "  cursor-to-api start\n\n" +
+          "Or run: agent login";
+      }
+      if (msg.includes("Command not found: agent") || msg.includes("CURSOR_AGENT_BIN")) {
+        return msg + "\n\n--- 修复 ---\n" +
+          "agent is installed but not on PATH. Stop the old proxy and run:\n" +
+          "  cursor-to-api proxy\n\n" +
+          "cursor-to-api auto-sets CURSOR_AGENT_BIN on Windows.";
+      }
+      return msg;
+    }
+
+    async function loadAgentInfo() {
+      try {
+        const info = await fetch("/api/agent-info").then((r) => r.json());
+        const el = $("agentHint");
+        if (!info.found) {
+          el.textContent = "未检测到 agent，请先安装 Cursor CLI";
+          return;
+        }
+        let html = "本机 agent: <code>" + info.agent.bin + "</code>";
+        if (info.hasApiKey) html += " · API Key: <code>" + (info.apiKeyPreview || "已配置") + "</code>";
+        if (info.proxyAgentWorks) {
+          html += " — <span style='color:var(--ok)'>代理正常</span>";
+        } else if (info.proxyHealthy) {
+          html += " — <span style='color:var(--err)'>Proxy running but broken! Stop old npx and run cursor-to-api start</span>";
+        } else if (!info.hasApiKey) {
+          html += " — Set <code>CURSOR_API_KEY</code> in <code>.env</code>, then <code>cursor-to-api start</code>";
+        } else {
+          html += " — Run <code>cursor-to-api start</code> to launch proxy";
+        }
+        el.innerHTML = html;
+      } catch {
+        $("agentHint").textContent = "";
+      }
+    }
+    loadAgentInfo();
+
+    function healthUrl() {
+      const b = base();
+      if (b.startsWith("/api")) return "/api/health";
+      return b.replace(/\/v1\/?$/, "") + "/health";
+    }
+
+    $("btnHealth").onclick = async () => {
+      setStatus("busy", "检测中…");
+      try {
+        const url = healthUrl();
+        const res = await fetch(url);
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+        if (!res.ok) throw new Error(`HTTP ${res.status}\n${text}`);
+        log(JSON.stringify(data, null, 2));
+        setStatus("ok", "代理在线");
+      } catch (e) {
+        log("Health 失败:\n" + e.message);
+        setStatus("err", "无法连接");
+      }
+    };
+
+    $("btnModels").onclick = async () => {
+      setStatus("busy", "拉取模型…");
+      try {
+        const data = await request("/v1/models", { headers: headers() });
+        log(JSON.stringify(data, null, 2));
+        const chips = $("modelChips");
+        chips.innerHTML = "";
+        (data.data || []).forEach((m) => {
+          const el = document.createElement("span");
+          el.className = "chip";
+          el.textContent = m.id;
+          el.onclick = () => {
+            $("model").value = m.id;
+            chips.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+            el.classList.add("active");
+          };
+          chips.appendChild(el);
+        });
+        setStatus("ok", `已加载 ${(data.data || []).length} 个模型`);
+      } catch (e) {
+        log("Models 失败:\n" + formatError(e));
+        setStatus("err", "拉取失败");
+      }
+    };
+
+    $("btnSend").onclick = async () => {
+      const prompt = $("prompt").value.trim();
+      if (!prompt) return;
+      setStatus("busy", "请求中…");
+      $("btnSend").disabled = true;
+      log(">>> 发送中…\n");
+      const t0 = performance.now();
+      try {
+        const data = await request("/v1/chat/completions", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({
+            model: $("model").value.trim() || "auto",
+            stream: false,
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        const content = data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2);
+        const ms = Math.round(performance.now() - t0);
+        log(`\n--- 回复 (${ms}ms) ---\n\n${content}`);
+        setStatus("ok", `完成 ${ms}ms`);
+      } catch (e) {
+        log("\n错误:\n" + formatError(e));
+        setStatus("err", "请求失败");
+      } finally {
+        $("btnSend").disabled = false;
+      }
+    };
+
+    $("btnStream").onclick = async () => {
+      const prompt = $("prompt").value.trim();
+      if (!prompt) return;
+      setStatus("busy", "流式接收…");
+      $("btnStream").disabled = true;
+      log(">>> 流式请求…\n\n");
+      const t0 = performance.now();
+      try {
+        const res = await fetch(base() + "/v1/chat/completions", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({
+            model: $("model").value.trim() || "auto",
+            stream: true,
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = line.slice(6).trim();
+            if (payload === "[DONE]") continue;
+            try {
+              const j = JSON.parse(payload);
+              const delta = j.choices?.[0]?.delta?.content;
+              if (delta) log(delta, true);
+            } catch { /* skip */ }
+          }
+        }
+        const ms = Math.round(performance.now() - t0);
+        log(`\n\n--- 流结束 (${ms}ms) ---`);
+        setStatus("ok", `流式完成 ${ms}ms`);
+      } catch (e) {
+        log("\n错误:\n" + formatError(e));
+        setStatus("err", "流式失败");
+      } finally {
+        $("btnStream").disabled = false;
+      }
+    };
+
+    $("btnClear").onclick = () => {
+      output.textContent = "等待请求…";
+      output.classList.add("empty");
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "name": "cursor-to-api",
+  "version": "0.1.0",
+  "description": "One-command launcher for cursor-api-proxy: .env, Windows agent detection, health UI",
+  "type": "module",
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lzpzywoo/cursor-to-api.git"
+  },
+  "keywords": [
+    "cursor",
+    "openai",
+    "api",
+    "proxy",
+    "cursor-cli",
+    "agent",
+    "llm"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "cursor-to-api": "./bin/cursor-to-api.mjs"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "static",
+    "scripts",
+    "skills",
+    ".env.example",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "cursor-api-proxy": "^1.1.0"
+  },
+  "scripts": {
+    "start": "node bin/cursor-to-api.mjs start",
+    "proxy": "node bin/cursor-to-api.mjs proxy",
+    "doctor": "node bin/cursor-to-api.mjs doctor"
+  }
+}
